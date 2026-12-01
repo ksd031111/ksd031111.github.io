@@ -66,6 +66,39 @@ html.big .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
 html.big .place .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 html.big .chip{padding:.3rem .2rem}
 .practice{background:var(--warnBg);color:var(--warn);border:2px solid var(--warn);border-radius:.8rem;padding:.6rem .8rem;font-weight:700}
+/* 약봉투: 접힌 윗덮개와 파란 인쇄 줄 (약 설명 화면에만 써요) */
+.backText{align-self:flex-start;min-height:3rem;padding:0 1rem 0 .5rem;display:flex;align-items:center;gap:.2rem;border:2px solid var(--ink);border-radius:.8rem;background:var(--card);color:var(--ink);font-weight:700}
+.bag{position:relative;background:var(--card);border:2px solid var(--blue);border-top:0;margin-top:1.3rem;padding-bottom:1rem}
+.bag::before{content:"";position:absolute;left:-2px;right:-2px;top:-1.3rem;height:1.4rem;background:var(--blue);clip-path:polygon(.8rem 0,calc(100% - .8rem) 0,100% 100%,0 100%)}
+.bagKind{background:var(--blue);color:#fff;font-size:1.15rem;font-weight:700;padding:.2rem .9rem .55rem}
+.bagFace{display:flex;gap:.7rem;align-items:center;padding:.8rem .9rem .7rem}
+.bagFace h1{flex:1;font-size:1.4rem;line-height:1.25}
+.bagFace h1 span{display:block;font-size:1rem;font-weight:400;color:var(--sub);line-height:1.4}
+.bagFace img{width:6rem;height:3.8rem;object-fit:contain;flex:none}
+.bagDose{margin:0 .9rem;border:2px solid var(--blue);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.bagDose div{padding:.4rem .6rem .5rem}
+.bagDose div+div{border-left:2px solid var(--blue)}
+.bagDose dt{font-weight:700;color:var(--blue)}
+.bagDose dd{margin:0;font-size:1.7rem;font-weight:900;line-height:1.2}
+html.big .bagFace{flex-direction:column;align-items:flex-start}
+html.big .bagDose{grid-auto-flow:row}
+html.big .bagDose div+div{border-left:0;border-top:2px solid var(--blue)}
+.bagLines{margin:.4rem .9rem 0;font-size:1.15rem}
+.bagLines p{padding:.4rem 0;border-bottom:1px dashed var(--blue)}
+.bagLines b{color:var(--blue);margin-right:.4rem}
+.bagLimit{margin:.7rem .9rem 0;font-size:1.2rem;font-weight:900;color:var(--redInk)}
+.bagAsk{margin:0 .9rem;padding:.8rem;background:var(--blueBg);font-size:1.3rem;font-weight:900;line-height:1.35}
+.bagText{margin:.7rem .9rem 0;line-height:1.6}
+.bagMore{margin:.6rem .9rem 0}
+.bagMore summary,.openRow{min-height:3rem;display:flex;align-items:center;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:.25em}
+/* 읽는 글은 테두리 없이 왼쪽 색 줄로 구분해요 */
+.care{border-left:6px solid var(--blue);padding-left:.8rem;display:flex;flex-direction:column;gap:.3rem}
+.careStop{border-color:var(--redInk)}.careStop h2{color:var(--redInk)}
+.care ul{margin:0;padding-left:1.2rem;font-size:1.05rem;line-height:1.55}
+.care li{padding:.15rem 0}
+.tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.2rem}
+.tags b{background:var(--blueBg);border-radius:.5rem;padding:.2rem .6rem}
+.careStop .tags b{background:var(--card);border:1px solid var(--redInk)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 [hidden]{display:none!important}
 </style>
@@ -654,35 +687,35 @@ medicine: () => {
   const D = S.drug;
   if (D.sel) {
     const p = D.sel; const m = summarizeDrug(p);
-    const ck = svg(I.check, 'var(--warn)', 22);
     const raw = [['효능', p.e], ['먹는 법', p.u], ['경고', p.w], ['주의사항', p.a], ['같이 먹으면 안 되는 것', p.i], ['부작용', p.s], ['보관법', p.d]].filter((r) => r[1]);
-    return `<div class="top"><button class="back" id="drugBack" aria-label="검색 결과로">${svg(I.back, 'currentColor', 26)}</button><h1 style="font-size:1.35rem">${esc(p.n)}</h1></div>
-<p class="sub">${esc(p.c)} · 약국에서 사는 약(일반의약품)</p>
-${p.m ? `<figure style="margin:0;background:#fff;border:2px solid var(--line);border-radius:1.1rem;padding:.6rem;text-align:center"><img src="${esc(p.m)}" alt="${esc(p.n)} 사진" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()" style="max-width:100%;max-height:220px;object-fit:contain"><figcaption class="small">약 모양 사진 (식약처)</figcaption></figure>` : ''}
+    const d = m.dose, verb = d.topical ? '쓰' : '먹', R = Object.fromEntries(d.rows.map(([k, v]) => [k, v]));
+    const cut = p.n.indexOf('('), mainName = (cut > 0 ? p.n.slice(0, cut) : p.n).trim(), subName = cut > 0 ? p.n.slice(cut) : '';
+    const checks = m.checks.length ? m.checks : [{ t: `${verb}기 전에 약사에게 내가 가진 병과 먹고 있는 약을 알려 주세요.` }];
+    const never = checks.filter((c) => c.strong || /먹지 말라고/.test(c.t)), talk = checks.filter((c) => !never.includes(c));
+    const li = (c) => `<li>${esc(c.t)}${c.tags ? `<div class="tags">${c.tags.map((g) => `<b>${esc(g)}</b>`).join('')}</div>` : ''}</li>`;
+    const big = ['한 번에', '하루에'].filter((k) => R[k]);
+    return `<button class="backText" id="drugBack">${svg(I.back, 'currentColor', 24)} 뒤로</button>
+<section class="bag">
+<p class="bagKind">${esc(m.kind || (d.topical ? '쓰는 약' : '먹는 약'))}</p>
+<div class="bagFace"><h1>${esc(mainName).replace(/(?<=[가-힣])(?=[0-9])/, "<wbr>")}${subName ? `<span>${esc(subName)}</span>` : ''}</h1>${p.m ? `<img src="${esc(p.m)}" alt="${esc(mainName)} 사진" referrerpolicy="no-referrer" onerror="this.remove();const b=document.getElementById('bigPhoto');if(b)b.remove()">` : ''}</div>
+${d.unclear ? `<p class="bagAsk">${verb}는 법이 사람마다 다를 수 있어요. 약사에게 꼭 물어보세요.</p><p class="bagText">${esc(p.u)}</p>` : `<dl class="bagDose">${big.map((k) => `<div><dt>${k}</dt><dd>${esc(R[k])}</dd></div>`).join('')}</dl>
+<div class="bagLines">${['언제', '어디에', '간격'].filter((k) => R[k]).map((k) => `<p><b>${k}</b> ${esc(R[k].replace(/ · /g, ', '))}</p>`).join('')}</div>
+${R['하루 최대'] ? `<p class="bagLimit">하루 최대 ${esc(R['하루 최대'])}만 ${verb === '쓰' ? '쓰세요' : '드세요'}</p>` : ''}
+${d.note ? `<p class="bagText"><b>${esc(d.note)}</b></p>` : ''}
+${d.adult ? '<p class="bagText">어른(성인) 기준이에요. 아이는 약사에게 물어보세요.</p>' : ''}
+<details class="bagMore"><summary>설명서 그대로 보기</summary><p>${esc(p.u)}</p></details>`}
+</section>
 <button class="btn solid" id="drugSpeak" aria-pressed="${!!S.speaking}" style="background:${S.speaking ? 'var(--redInk)' : 'var(--blue)'};min-height:3.6rem;font-size:1.1rem">${speakBtnHTML()}</button>
-<div class="card" style="border-color:var(--blue)">
-<h2 style="color:var(--blue)">${m.dose.topical ? '어디에 쓰는 약인가요?' : '어디에 먹는 약인가요?'}</h2>
-${m.kind ? `<p style="font-size:1.3rem;font-weight:900">${esc(m.kind)}</p>` : ''}
-${/영양제/.test(m.kind) && m.uses.length ? '<p class="sub">이럴 때 영양을 보충해요</p>' : ''}
-${m.uses.length ? `<div style="display:flex;flex-wrap:wrap;gap:.4rem">${m.uses.slice(0, 8).map((u) => `<span style="font-size:1.05rem;font-weight:700;background:var(--blueBg);color:var(--ink);border-radius:.6rem;padding:.3rem .7rem">${esc(u)}</span>`).join('')}${m.uses.length > 8 ? `<span style="font-size:1.05rem;padding:.3rem .2rem;color:var(--sub)">외 ${m.uses.length - 8}가지</span>` : ''}</div>` : `<p style="font-size:1.1rem;line-height:1.6">${esc(m.use)}</p>`}
-</div>
-<div class="card" style="border-color:var(--blue)">
-<h2 style="color:var(--blue)">${m.dose.topical ? '어떻게 쓰나요?' : '어떻게 먹나요?'}</h2>
-${m.dose.rows.length >= 2 ? `<div style="display:flex;flex-direction:column">${m.dose.rows.map(([k, v, strong]) => `<div style="display:flex;gap:.8rem;align-items:baseline;padding:.45rem 0;border-top:1px solid var(--line)"><span class="sub" style="flex:none;width:4.6rem;font-weight:700">${k}</span><span style="font-size:1.25rem;font-weight:900;${strong ? 'color:var(--redInk)' : ''}">${esc(v)}</span></div>`).join('')}</div>` : ''}
-${m.dose.unclear ? `<p style="font-size:1.1rem;line-height:1.6">${esc(p.u)}</p>` : ''}
-${m.dose.note ? `<p style="font-size:1.05rem;font-weight:700;color:var(--warn)">${esc(m.dose.note)}</p>` : ''}
-${m.dose.adult ? '<p class="small">어른(성인) 기준이에요. 아이는 약사에게 물어보세요.</p>' : ''}
-${m.dose.unclear ? "" : `<details><summary class="small" style="cursor:pointer;min-height:2.2rem;display:flex;align-items:center">설명서 그대로 보기</summary><p class="sub" style="margin-top:.3rem">${esc(p.u)}</p></details>`}
-</div>
-<div class="card" style="background:var(--warnBg);border-color:var(--warn)">
-<h2 style="color:var(--warn)">어르신이 꼭 확인할 것</h2>
-${(m.checks.length ? m.checks : [{ t: `${m.dose.topical ? '쓰' : '먹'}기 전에 약사에게 내가 가진 병과 먹고 있는 약을 알려 주세요.` }]).map((c) => `<div style="display:flex;gap:.5rem;align-items:flex-start"><span style="flex:none;margin-top:.15rem">${ck}</span><div><p style="font-size:1.08rem;line-height:1.55;${c.strong ? 'font-weight:700' : ''}">${esc(c.t)}</p>${c.tags ? `<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem">${c.tags.map((g) => `<span class="badge" style="background:var(--card);color:var(--ink);border:1px solid var(--warn);font-size:.9rem">${esc(g)}</span>`).join('')}</div>` : ''}</div></div>`).join('')}
-</div>
-<div class="card" style="border-color:var(--redInk)">
-<h2 style="color:var(--redInk)">이럴 땐 바로 멈추고 약사·의사에게</h2>
-${m.stops.length ? `<p style="font-size:1.08rem;line-height:1.55">${m.dose.topical ? '쓴' : '먹은'} 뒤에 <b>${esc(m.stops.join(', '))}</b> 같은 증상이 생길 때</p>` : `<p style="font-size:1.08rem;line-height:1.55">${m.dose.topical ? '쓴' : '먹은'} 뒤에 몸에 이상한 증상이 생길 때</p>`}
-${m.duration ? `<p style="font-size:1.08rem;line-height:1.55">${esc(m.duration)}</p>` : ''}
-</div>
+${never.length ? `<section class="care careStop"><h2>${verb}지 마세요</h2><ul>${never.map(li).join('')}</ul></section>` : ''}
+<section class="care"><h2>${verb}기 전에 확인하세요</h2><ul>${talk.map(li).join('')}<li>여기에 다 적지 못한 주의가 있어요. 아래 설명서 원문도 확인하거나 약사에게 물어보세요.</li></ul></section>
+<section class="care careStop"><h2>이럴 땐 바로 멈추고 약사나 의사에게</h2><ul>
+<li>${d.topical ? '쓴' : '먹은'} 뒤에 ${m.stops.length ? `<b>${esc(m.stops.join(', '))}</b> 같은 증상이 생길 때` : '몸에 이상한 증상이 생길 때'}</li>
+${m.duration ? `<li>${esc(m.duration)}</li>` : ''}</ul></section>
+<section class="care"><h2>${d.topical ? '어디에 쓰는 약인가요?' : '어디에 먹는 약인가요?'}</h2>
+${/영양제/.test(m.kind) && m.uses.length ? '<p>이럴 때 영양을 보충해요</p>' : ''}
+${m.uses.length ? `<div class="tags">${m.uses.slice(0, 8).map((u) => `<b>${esc(u)}</b>`).join('')}${m.uses.length > 8 ? `<span>외 ${m.uses.length - 8}가지</span>` : ''}</div>` : `<p>${esc(m.use)}</p>`}</section>
+${p.m ? `<details class="card" id="bigPhoto"><summary class="openRow">약 사진 크게 보기</summary><img src="${esc(p.m)}" alt="${esc(mainName)} 큰 사진" loading="lazy" referrerpolicy="no-referrer" style="max-width:100%;border-radius:.6rem"></details>` : ''}
+<p class="sub">만든 곳: ${esc(p.c)}</p>
 <details class="card"><summary style="font-weight:700;cursor:pointer;min-height:2.6rem;display:flex;align-items:center">식약처 설명서 원문 전체 보기</summary>
 ${raw.map((r) => `<div><b>${r[0]}</b><p class="sub" style="margin-top:.2rem">${esc(r[1])}</p></div>`).join('')}
 </details>
