@@ -304,7 +304,7 @@ const COUNT_UNIT = '정|캡슐|포|병|알|번|시간|매|방울|팩|환|앰플'
 const sayNum = (t) => String(t)
   .replace(/(\d+)\/(\d+)\s*/g, '$2분의 $1 ') /* 1/2정 → 2분의 1 정 */
   .replace(new RegExp(`(?<![\\d.])(\\d+)\\s*~\\s*(\\d+)\\s*(${COUNT_UNIT})`, 'g'), (s, a, b, u) => (NAT[a] && NAT[b] ? `${NAT[a]} ${u}에서 ${NAT[b]} ${u}` : `${a}에서 ${b} ${u}`))
-  .replace(new RegExp(`(?<![\\d.])(\\d+)\\s*(${COUNT_UNIT})`, 'g'), (s, a, u) => (NAT[a] ? `${NAT[a]} ${u}` : s))
+  .replace(new RegExp(`(?<![\\d.]|분의 )(\\d+)\\s*(${COUNT_UNIT})`, 'g'), (s, a, u) => (NAT[a] ? `${NAT[a]} ${u}` : s))
   .replace(/(\d+)\s*~\s*(\d+)/g, '$1에서 $2');
 /* 읽을 때 걸리는 괄호·기호 정리 */
 const sayClean = (t) => String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/의사·약사/g, '의사나 약사').replace(/\s*[·ㆍ]\s*/g, ', ').replace(/\s+/g, ' ').trim();
@@ -324,7 +324,7 @@ const speechScript = (p) => {
     if (R['언제']) out.push(`${R['언제'].split(' · ').map((w) => (/만$/.test(w) ? w : w + '에')).join(", 그리고 ")} ${verb}.`);
     if (R['간격']) out.push(/마다$/.test(R['간격']) ? `${sayNum(R['간격'])} ${verb}.` : `한 번 ${d.topical ? "쓰고" : "먹고"} 나서 적어도 ${sayNum(R['간격'].replace(/\s*이상 띄우기$/, ''))}은 띄우세요.`);
     if (R['하루 최대']) out.push(`하루에 ${sayNum(R['하루 최대'])}만 ${verb}. 더 ${d.topical ? '쓰면' : '먹으면'} 안 돼요.`);
-  } else { out.push("설명서에 적힌 내용을 그대로 읽어드릴게요."); for (const s of splitS((p.u || "").replace(/\.(?=[가-힣])/g, ". "))) out.push(sayNum(s.replace(/[()]/g, ", ").replace(/[∼～〜]/g, "~"))); }
+  } else { out.push("설명서에 적힌 내용을 그대로 읽어드릴게요."); for (const s of splitS((p.u || "").replace(/\.(?=[가-힣])/g, ". "))) out.push(sayNum(s.replace(/[(]/g, ", ").replace(/[)]/g, " ").replace(/[∼～〜]/g, "~"))); }
   if (d.note) out.push(d.note);
   if (d.adult) out.push('이 양은 어른 기준이에요.');
   const use = d.topical ? '쓰' : '먹', used = d.topical ? '쓴' : '먹은';
