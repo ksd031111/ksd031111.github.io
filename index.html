@@ -321,10 +321,10 @@ const speechScript = (p) => {
   if (d.rows.length >= 2) {
     const amount = [R['한 번에'] && R['한 번에'] !== '알맞은 양' ? `한 번에 ${sayNum(R['한 번에'])}씩` : R['한 번에'] ? '알맞은 양을' : '', R['하루에'] ? `하루에 ${sayNum(R['하루에'])}` : '', R['어디에'] || ''].filter(Boolean).join(', ');
     if (amount) out.push(`${amount} ${verb}.`);
-    if (R['언제']) out.push(`${R['언제'].split(' · ').map((w) => (/만$/.test(w) ? w : w + '에')).join(', 또는 ')} ${verb}.`);
-    if (R['간격']) out.push(/마다$/.test(R['간격']) ? `${sayNum(R['간격'])} ${verb}.` : `먹고 나서 적어도 ${sayNum(R['간격'].replace(/\s*이상 띄우기$/, ''))}은 띄우세요.`);
+    if (R['언제']) out.push(`${R['언제'].split(' · ').map((w) => (/만$/.test(w) ? w : w + '에')).join(", 그리고 ")} ${verb}.`);
+    if (R['간격']) out.push(/마다$/.test(R['간격']) ? `${sayNum(R['간격'])} ${verb}.` : `한 번 ${d.topical ? "쓰고" : "먹고"} 나서 적어도 ${sayNum(R['간격'].replace(/\s*이상 띄우기$/, ''))}은 띄우세요.`);
     if (R['하루 최대']) out.push(`하루에 ${sayNum(R['하루 최대'])}만 ${verb}. 더 ${d.topical ? '쓰면' : '먹으면'} 안 돼요.`);
-  } else if (d.fallback) out.push(sayNum(sayClean(d.fallback)));
+  } else { out.push("설명서에 적힌 내용을 그대로 읽어드릴게요."); for (const s of splitS((p.u || "").replace(/\.(?=[가-힣])/g, ". "))) out.push(sayNum(s.replace(/[()]/g, ", ").replace(/[∼～〜]/g, "~"))); }
   if (d.note) out.push(d.note);
   if (d.adult) out.push('이 양은 어른 기준이에요.');
   const use = d.topical ? '쓰' : '먹', used = d.topical ? '쓴' : '먹은';
@@ -477,7 +477,7 @@ const summarizeDrug = (p) => {
   if (p.i) checks.push({ t: '다른 약을 드시고 있으면 약사에게 약봉투를 꼭 보여 주세요.' });
   const stops = SYM.filter((w) => (p.s || '').includes(w)).slice(0, 5).map((w) => SYM_LABEL[w] || w);
   const dm = [p.a, p.s, p.w].join(' ').match(/(\d+\s*(?:일|주|개월))\s*(?:정도|이상|간|동안)?[^.]*?(?:복용|사용)[^.]*?(?:개선|좋아지|낫)/);
-  const duration = dm ? `${dm[1].replace(/\s/g, '')} 정도 ${/바르|바릅|문지|도포|붙|부착|점안|뿌리|분무/.test(p.u || '') ? '써도' : '먹어도'} 좋아지지 않으면 멈추고 의사·약사와 상의하세요.` : '';
+  const duration = dm ? `${dm[1].replace(/\s/g, '')} 정도 ${doseRoute(p.u) !== "oral" ? '써도' : '먹어도'} 좋아지지 않으면 멈추고 의사·약사와 상의하세요.` : '';
   const uses = easyUses(p.e);
   return { kind: drugKind(p), uses, use: uses.length ? '' : easyText(splitS(p.e)[0] || ''), dose: easyDose(p.u), checks, stops, duration };
 };
@@ -528,7 +528,7 @@ const easyUses = (e) => {
 /* 무슨 약인지 한마디로 */
 const drugKind = (p) => {
   const e = p.e || '', u = p.u || '';
-  const how = /바르|바릅|문지|도포/.test(u) ? '바르는 ' : /붙|부착/.test(u) ? '붙이는 ' : /점안|눈에 넣/.test(u) ? '눈에 넣는 ' : /뿌리|분무/.test(u) ? '뿌리는 ' : '';
+  const how = doseRoute(u) === "oral" ? "" : /바르|바릅|문지|도포/.test(u) ? '바르는 ' : /붙|부착/.test(u) ? '붙이는 ' : /점안|눈에 넣/.test(u) ? '눈에 넣는 ' : /뿌리|분무/.test(u) ? '뿌리는 ' : '';
   const pain = /해열|발열/.test(e) && !how ? '진통·해열제 (아픔·열 내림)' : '진통제 (아픔 줄임)';
   const K = [[/감기/, '감기약', /콧물|코막힘|기침|가래|재채기/], [/소화|체함|위산|속쓰림|위통|위부/, '소화제·위장약'], [/변비/, '변비약'], [/설사|지사/, '설사약'], [/무좀|백선/, '무좀약'],
     [/두통|치통|생리|월경|해열|발열|진통|통증|신경통|관절|근육통/, pain], [/알레르기|두드러기|비염/, '알레르기약'], [/여드름|습진|피부|상처|화상/, '피부약'],
@@ -539,42 +539,74 @@ const drugKind = (p) => {
   const k = K.find(([re, , also]) => re.test(e) && (!also || also.test(e)));
   return k ? how + k[1] : how ? how + '약' : '';
 };
-/* 먹는 법 → '한 번에 / 하루에 / 언제 / 하루 최대' */
-const UNIT = '(?:정|캡슐|포|병|팩|mL|ml|g|방울|매|알|스푼|회분|앰플|환|cm)';
-const easyDose = (u) => {
-  u = u || '';
-  const topical = /바르|바릅|문지|도포|붙|부착|점안|뿌리|분무/.test(u);
-  const adultAt = Math.max(0, u.search(/성인|만?\s*1[25]세\s*이상/));
-  const onceRe = new RegExp(`1회\\s*([\\d/~.\\s]+${UNIT})`, 'g');
-  const onces = [...u.matchAll(onceRe)];
-  const distinct = new Set(onces.map((m) => m[1].replace(/\s/g, '')));
-  const complex = distinct.size > 1 && ((u.match(/성인/g) || []).length > 1 || /체중|kg당/.test(u));
-  const o = onces.find((m) => m.index >= adultAt) || onces[0];
-  const once = o ? o[1].replace(/\s/g, '') : topical && /적당량/.test(u) ? '알맞은 양' : '';
-  const dm = u.match(/1일\s*([\d~\-]+|수)\s*회(까지)?/);
-  const daily = dm ? (dm[1] === '수' ? '여러 번' : `${dm[1]}번`) + (dm[2] ? '까지' : '') : '';
+/* 먹는 법 → '한 번에 / 하루에 / 언제 / 하루 최대'
+   1회 양과 하루 횟수가 하나로 분명할 때만 표를 만들어요. 조금이라도 애매하면 설명서 원문을 그대로 보여줘요. */
+const UNIT = '(?:정(?!도)|캡슐|포(?!함)|병|팩|mL|ml|g(?![a-zA-Z])|방울|매(?!일)|알|스푼|회분|앰플|환|cm|스틱|장|개(?!월))';
+const TOPICAL_RE = /바르|바릅|바른|문지|도포|붙|부착|점안|점비|점이|뿌리|분무|분사|가글|양치|헹구|헹궈|삽입|흡입|세척|좌욕|항문|질\s*내|콧속|비강|환부|씻/;
+const ORAL_RE = /복용(?!하지)|마십니다|마시는|씹어|섭취/;
+const doseRoute = (u) => {
+  const t = (u || '').replace(/올바르/g, ''), topical = TOPICAL_RE.test(t), oral = ORAL_RE.test(t);
+  return topical && !oral ? 'topical' : oral && !topical ? 'oral' : oral ? 'mixed' : 'unknown';
+};
+const ASK = '사람이나 병에 따라 쓰는 법이 다를 수 있어요. 약사에게 꼭 물어보세요.';
+const easyDose = (src) => {
+  const full = (src || '').replace(/[∼～〜]/g, '~').replace(/(\d)\s*[-–]\s*(?=\d)/g, '$1~').replace(/\s*~\s*/g, '~');
+  const route = doseRoute(full), topical = route === 'topical' || route === 'unknown' || (route === 'mixed' && !/^[^.]*복용/.test(full));
+  const unclear = { rows: [], topical, note: ASK, adult: false, unclear: true };
+  if (route === 'mixed' || route === 'unknown') return unclear;
+  const inner = (full.match(/\([^()]*\)/g) || []).join(' ');
+  let u = full; for (let n = 0; n < 4; n++) u = u.replace(/\([^()]*\)/g, '');
+  if (/(소아|어린이|세)[^()]*\d\s*(정|캡슐|포|병|mL|환)|1일\s*\d/.test(inner)) return unclear;
+  /* 나이·병·몸무게별로 나뉘거나 예외가 있으면 표로 줄이지 않아요 */
+  if (/kg|체중|분할|나누어|초회|처음에는|첫\s*(회|날|번째)|증량|감량|격일|[주월]\s*\d+~?\d*\s*회|\d+\s*[주일]에\s*1|1\/\d|절반|반\s*(정|알)|아침|점심|저녁|오전|오후|민감|단회|한s*번|추가|mg|IU|체표면적|허가사항|이후에는|다음날/.test(u)) return unclear;
+  if (/식전\s*\d|식후\s*(\d+\s*시간|\d+\s*분\s*~|[124-9]\d?\s*분)|식후\s*3\d분~|식사|음식과|식전[^.]*식후|식후[^.]*식전/.test(u)) return unclear;
+  if (/(식전|식후|식간|취침)[^.]{0,12}(또는|혹은|이나)[^.]{0,12}(식|취침)/.test(u)) return unclear;
+  if (/\d\s*분(?!의|간|할)/.test(u.replace(/식후\s*30\s*분/g, ''))) return unclear;
+  if (/\d\s*분간/.test(u)) return unclear;
+  if (/공복/.test(u) && !/공복[^.]{0,8}피/.test(u)) return unclear;
+  /* 하루 최대량은 따로 떼고, 나머지 양이 모두 같은지 봐요 */
+  const maxRe = new RegExp(`(?:1일|하루|24시간)[^.,]{0,14}?(?:최대|최고)\\s*([\\d,~.]+\\s*${UNIT})|(?:1일|하루)\\s*([\\d,.]+\\s*${UNIT})(?=[을를]?\\s*(?:초과|넘))`, 'g');
+  const maxes = new Set([...u.matchAll(maxRe)].map((m) => (m[1] || m[2]).replace(/\s/g, '')));
+  if (maxes.size > 1) return unclear;
+  const body = u.replace(maxRe, ' ');
+  const amounts = new Set([...body.matchAll(new RegExp(`[\\d./~]+\\s*${UNIT}`, 'g'))].map((m) => m[0].replace(/\s/g, '')));
+  const once = [...body.matchAll(new RegExp(`1회\\s*(?:에\\s*|당\\s*)?([\\d.~]+\\s*${UNIT})`, 'g'))].map((m) => m[1].replace(/\s/g, ''))[0] || '';
+  if (amounts.size > 1 || (amounts.size === 1 && !once) || (!topical && !once)) return unclear;
+  if (/회[를을]?\s*(초과|이상|넘)/.test(u)) return unclear;
+  /* 하루 횟수: 본문에 나오는 횟수가 모두 같아야 해요 */
+  const times = [...body.matchAll(/(1일|하루|매일)?\s*(\d+(?:~\d+)?|수)\s*회(?!\s*(?:에\s*|당\s*)?[\d.~]+\s*(?:정|캡슐|포|병|팩|mL|ml|g|방울|매|알|스푼|앰플|환|cm|스틱|장|개)|\s*(?:복용량|용량|량|분|용))(까지)?/g)];
+  const daily = times.filter((m) => m[1]);
+  if (!daily.length || times.length !== daily.length || new Set(daily.map((m) => m[2])).size > 1) return unclear;
+  /* 어린이만 쓰는 양이면 어른 표로 보여주지 않아요 */
+  const ages = u.replace(/\d+\s*(세|개월)\s*(이상|초과)?\s*[~,]?\s*만?\s*\d+\s*(세|개월)\s*(미만|이하)/g, '어린이');
+  const young = /소아|어린이|유아|영아|미만|개월/.test(ages), grown = /성인|\d+\s*세\s*이상/.test(ages);
+  if ((young || /\d+\s*세/.test(u)) && !grown) return unclear;
   const when = [];
-  if (/식후\s*30\s*분/.test(u)) when.push('밥 먹고 30분 뒤'); else if (/식후/.test(u)) when.push('밥 먹은 뒤');
+  if (/식후\s*30\s*분/.test(u)) when.push('밥 먹고 30분 뒤'); else if (/식후\s*즉시|식사\s*직후/.test(u)) when.push('밥 먹은 바로 뒤'); else if (/식후/.test(u)) when.push('밥 먹은 뒤');
   if (/식전/.test(u)) when.push('밥 먹기 전');
   if (/식간/.test(u)) when.push('식사와 식사 사이');
-  if (/취침\s*(전|시)|자기 전/.test(u)) when.push('자기 전');
-  if (/필요시|필요할 때/.test(u)) when.push('아플 때만');
-  const im = u.match(/(\d+(?:\s*~\s*\d+)?)\s*시간\s*(마다|이상)/);
-  const gap = im ? (im[2] === '마다' ? `${im[1].replace(/\s/g, '')}시간마다` : `${im[1]}시간 이상 띄우기`) : '';
-  const mm = u.match(new RegExp(`1일\\s*(?:최대|최고)\\s*([\\d,~]+\\s*${UNIT})`));
+  if (/취침|자기\s*전/.test(u)) when.push('자기 전');
+  const need = /필요\s*(시|할 때|한 경우)(?:에)?(?:만)?\s*(복용|사용|바|붙|투여)/.test(u);
+  if (need) when.push('필요할 때만');
+  const gaps = new Set([...full.matchAll(/(\d+(?:~\d+)?)\s*시간\s*마다|(?:간격|복용시간|투여시간)[^.]{0,8}?(\d+)\s*시간\s*이상|(\d+)\s*시간\s*이상[^.]{0,6}간격/g)].map((m) => (m[1] ? `${m[1]}시간마다` : `${m[2] || m[3]}시간 이상 띄우기`)));
+  if (gaps.size > 1 || (!gaps.size && /\d\s*시간/.test(u))) return unclear;
   const rows = [];
-  if (complex) return { rows, topical, note: '병이나 나이에 따라 먹는 양이 달라요. 약사에게 꼭 물어보세요.', adult: false };
-  if (once) rows.push(['한 번에', once]);
-  if (daily) rows.push(['하루에', daily]);
+  if (once) rows.push(['한 번에', once]); else if (/적당량|적당한 양|적량/.test(u)) rows.push(['한 번에', '알맞은 양']);
+  rows.push(['하루에', (daily[0][2] === '수' ? '여러 번' : `${daily[0][2]}번`) + (daily.some((m) => m[3]) || /회의?\s*범위/.test(u) ? '까지' : '')]);
   if (when.length) rows.push(['언제', when.join(' · ')]);
-  if (topical && /아픈 곳|환부|질환 부위/.test(easyText(u) + u)) rows.push(['어디에', '아픈 곳에']);
-  if (gap) rows.push(['간격', gap]);
-  if (mm) rows.push(['하루 최대', mm[1].replace(/\s/g, '') + '까지', true]);
+  if (topical && /환부|질환\s*부위|아픈/.test(full)) rows.push(['어디에', '아픈 곳에']);
+  if (gaps.size) rows.push(['간격', [...gaps][0]]);
+  if (maxes.size) rows.push(['하루 최대', [...maxes][0] + '까지', true]);
+  if (rows.length < 2) return unclear;
   const notes = [];
-  if (/공복/.test(u) && /피/.test(u)) notes.push('빈속에는 먹지 마세요.');
-  if (/씹지 말/.test(u)) notes.push('씹지 말고 삼키세요.');
-  if (/흔들어/.test(u)) notes.push('먹기 전에 흔들어 주세요.');
-  return { rows, topical, adult: /성인|1[25]세\s*이상/.test(u) && /세/.test(u.replace(/1[25]세\s*이상/, '')), note: notes.join(' '), fallback: rows.length < 2 ? easyText(splitS(u)[0] || u) : '' };
+  if (/공복[^.]{0,8}피/.test(u)) notes.push('빈속에는 먹지 마세요.');
+  if (/씹지\s*(말|않)/.test(u)) notes.push('씹지 말고 삼키세요.');
+  if (/흔들어/.test(u)) notes.push('쓰기 전에 흔들어 주세요.');
+  if (/(?:[2-9]|\d{2,})\s*(일|주)[^.]{0,20}(이상|초과|넘|이내|제한)|1\s*주[^.]{0,20}(이상|초과|넘|이내|제한)|단기간/.test(u)) notes.push("오래 쓰지 마세요. 쓰는 기간은 설명서를 확인하세요.");
+  if (/콩팥|신장|신기능/.test(full)) notes.push('콩팥이 나쁜 분은 양이 달라요. 약사에게 꼭 물어보세요.');
+  if (/간장애|간기능|간질환/.test(full)) notes.push('간이 나쁜 분은 양이 달라요. 약사에게 꼭 물어보세요.');
+  if (/증감|조절/.test(full)) notes.push('나이나 증상에 따라 양이 달라질 수 있어요. 약사에게 물어보세요.');
+  return { rows, topical, adult: young || /\d+\s*세/.test(u), note: notes.join(' '), unclear: false };
 };
 
 /* ---------- 화면 ---------- */
@@ -629,10 +661,10 @@ ${m.uses.length ? `<div style="display:flex;flex-wrap:wrap;gap:.4rem">${m.uses.s
 <div class="card" style="border-color:var(--blue)">
 <h2 style="color:var(--blue)">${m.dose.topical ? '어떻게 쓰나요?' : '어떻게 먹나요?'}</h2>
 ${m.dose.rows.length >= 2 ? `<div style="display:flex;flex-direction:column">${m.dose.rows.map(([k, v, strong]) => `<div style="display:flex;gap:.8rem;align-items:baseline;padding:.45rem 0;border-top:1px solid var(--line)"><span class="sub" style="flex:none;width:4.6rem;font-weight:700">${k}</span><span style="font-size:1.25rem;font-weight:900;${strong ? 'color:var(--redInk)' : ''}">${esc(v)}</span></div>`).join('')}</div>` : ''}
-${m.dose.rows.length < 2 && m.dose.fallback ? `<p style="font-size:1.1rem;line-height:1.6">${esc(m.dose.fallback)}</p>` : ''}
+${m.dose.unclear ? `<p style="font-size:1.1rem;line-height:1.6">${esc(p.u)}</p>` : ''}
 ${m.dose.note ? `<p style="font-size:1.05rem;font-weight:700;color:var(--warn)">${esc(m.dose.note)}</p>` : ''}
-${m.dose.adult ? '<p class="small">어른(성인) 기준이에요. 아이는 양이 달라요.</p>' : ''}
-<details><summary class="small" style="cursor:pointer;min-height:2.2rem;display:flex;align-items:center">설명서 그대로 보기</summary><p class="sub" style="margin-top:.3rem">${esc(p.u)}</p></details>
+${m.dose.adult ? '<p class="small">어른(성인) 기준이에요. 아이는 약사에게 물어보세요.</p>' : ''}
+${m.dose.unclear ? "" : `<details><summary class="small" style="cursor:pointer;min-height:2.2rem;display:flex;align-items:center">설명서 그대로 보기</summary><p class="sub" style="margin-top:.3rem">${esc(p.u)}</p></details>`}
 </div>
 <div class="card" style="background:var(--warnBg);border-color:var(--warn)">
 <h2 style="color:var(--warn)">어르신이 꼭 확인할 것</h2>
@@ -893,7 +925,8 @@ document.addEventListener('input', (e) => {
   const k = e.target.dataset && e.target.dataset.memo;
   if (k) { const m = store.get('memo', {}); m[k] = e.target.value; store.set('memo', m); }
 });
-onNav();}
+onNav();
+}
 </script>
 </body>
 </html>
