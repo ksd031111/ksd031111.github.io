@@ -27,7 +27,12 @@ p{margin:0}
 .small{font-size:.83rem;color:var(--sub);line-height:1.55}
 .top{display:flex;align-items:center;gap:.6rem}
 .back{width:3rem;height:3rem;flex:none;border-radius:.8rem;border:2px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer}
-button,a.btn{font:inherit;cursor:pointer;text-decoration:none}
+button,a{font:inherit;text-decoration:none}
+button,a.btn{cursor:pointer}
+button:disabled{cursor:default;opacity:.75}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.err{color:var(--redInk);font-weight:700}
+h1:focus{outline:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:1.1rem;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.6rem}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
@@ -106,6 +111,7 @@ html.big .bagDose div+div{border-left:0;border-top:2px solid var(--blue)}
 <body>
 <main id="app"></main>
 <div class="toast" id="toast" role="status"></div>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
 <div class="dim" id="callDlg" hidden>
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="callTitle">
 <h2 id="callTitle"></h2>
@@ -174,7 +180,7 @@ const searchKakao = async (keyword, opts) => {
 const searchPlaces = async () => {
   const dept = S.dept;
   if (!S.pos && !S.area) return;
-  S.searching = true; render();
+  S.searching = true; render(); say('찾는 중이에요');
   try {
     let list;
     if (S.pos) {
@@ -186,6 +192,7 @@ const searchPlaces = async () => {
     S.results = list.slice(0, 10); S.resultFor = dept; S.mapFail = false;
   } catch (e) { S.results = []; S.resultFor = dept; S.mapFail = true; }
   S.searching = false; render();
+  say(S.mapFail ? '지도를 불러오지 못했어요' : S.results.length ? `${dept} ${S.results.length}곳을 찾았어요` : `${josa(dept, '을', '를')} 찾지 못했어요`);
 };
 const searchER = async () => {
   if (!S.pos) return;
@@ -196,6 +203,7 @@ const searchER = async () => {
     S.erState = 'done'; S.erFail = false;
   } catch (e) { S.er = []; S.erState = 'done'; S.erFail = true; }
   render();
+  say(S.erFail ? '지도를 불러오지 못했어요. 급하면 119에 전화하세요' : `응급실 ${S.er.length}곳을 찾았어요`);
 };
 const fmtDist = (m) => { if (m === '' || m == null) return ''; /* 동네 이름으로 찾으면 거리가 없어요 */ m = +m; if (!m && m !== 0) return ''; const walk = Math.max(1, Math.round(m / 60)); const d = m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`; return m <= 2000 ? `걸어서 약 ${walk}분 · ${d}` : `${d}`; };
 const drawMap = async (list) => {
@@ -220,11 +228,27 @@ const placeCard = (p, i, color) => `<div class="card place">
 <div style="display:flex;gap:.6rem;align-items:flex-start"><span class="badge" style="background:${color};color:#fff;font-size:.95rem">${i + 1}</span>
 <div style="flex:1"><h2>${esc(p.place_name)}</h2><p class="sub" style="font-size:.9rem">${esc(fmtDist(p.distance))}</p><p class="small">${esc(p.road_address_name || p.address_name)}</p></div></div>
 <div class="grid3">
-${p.phone ? `<button class="btn" data-call="${esc(p.phone)}" data-label="${esc(p.place_name)}">전화</button>` : '<span class="btn" style="color:var(--sub)">번호 없음</span>'}
+${p.phone ? `<button class="btn solid" style="background:${color}" data-call="${esc(p.phone)}" data-label="${esc(p.place_name)}">전화</button>` : '<span class="btn" style="color:var(--sub)">번호 없음</span>'}
 <a class="btn" href="https://map.kakao.com/link/to/${encodeURIComponent(p.place_name)},${p.y},${p.x}" target="_blank" rel="noopener">길찾기</a>
 <a class="btn" href="${esc(p.place_url)}" target="_blank" rel="noopener">자세히</a>
 </div></div>`;
 
+
+/* ---------- 안내: 화면낭독기 알림, 입력칸 아래 오류, 전화 확인 창 ---------- */
+const say = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 60); };
+const setErr = (id, msg) => {
+  const box = $(`#${id}Err`), input = $(`#${id}`); if (!box) return;
+  box.textContent = msg; box.hidden = !msg;
+  if (msg) { input.setAttribute('aria-invalid', 'true'); input.focus(); } else input.removeAttribute('aria-invalid');
+};
+let dlgFrom = null;
+const hideDlg = () => { $('#callDlg').hidden = true; if (dlgFrom && dlgFrom.isConnected) dlgFrom.focus({ preventScroll: true }); dlgFrom = null; };
+const openDlg = (from) => {
+  if (!$('#callDlg').hidden) return;
+  dlgFrom = from; history.pushState(Object.assign({}, history.state, { dlg: 1 }), '', location.hash || '#'); /* 뒤로가기로 이 창만 닫을 수 있게 */
+  $('#callDlg').hidden = false; $('#callNo').focus();
+};
+const closeDlg = () => { if ($('#callDlg').hidden) return; hideDlg(); if (history.state && history.state.dlg) history.back(); };
 
 /* ---------- 약 정보 (같은 사이트의 drugs.json) ---------- */
 let drugDB = null;
@@ -293,7 +317,7 @@ const fuzzyDrugs = (q) => {
 };
 const searchDrug = async () => {
   const D = S.drug; const q = normName(D.q);
-  if (!q) { toast('약 이름을 적어 주세요'); return; }
+  if (!q) { setErr('drug', '약 이름을 적어 주세요'); return; }
   store.set('drug', D.q);
   D.sel = null; hideSug();
   if (!drugDB) {
@@ -303,6 +327,7 @@ const searchDrug = async () => {
   D.list = matchDrugs(D.q);
   D.fuzzy = D.list.length ? [] : fuzzyDrugs(D.q);
   D.state = 'done'; render();
+  say(D.list.length ? `약 ${D.list.length}개를 찾았어요` : D.fuzzy.length ? '찾지 못했어요. 이름이 비슷한 약이 있어요' : '약을 찾지 못했어요');
 };
 /* 적는 동안 바로 아래에 비슷한 약 이름을 보여줘요 (화면 전체를 다시 그리지 않아 글자 입력이 끊기지 않아요) */
 let sugTimer = 0;
@@ -317,7 +342,7 @@ const updateSug = async () => {
     try { await loadDrugs(); } catch (e) { hideSug(); return; }
     if (input.value.trim() !== v) return;
   }
-  const hits = matchDrugs(v).slice(0, 6);
+  const hits = matchDrugs(v).slice(0, 4);
   S.drug.sug = hits;
   let html = '';
   if (hits.length) {
@@ -336,7 +361,7 @@ const openDrugFromSug = (p) => {
   let i = D.list.indexOf(p); if (i < 0) { D.list.unshift(p); i = 0; }
   D.state = 'done'; hideSug();
   /* 상세 화면에서 '뒤로'를 누르면 이 이름으로 찾은 목록이 나와요 */
-  D.sel = p; pushSub({ drug: i }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0);
+  D.sel = p; pushSub({ drug: i }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0); focusTitle();
 };
 /* ---------- 소리로 듣기: 화면의 표를 사람이 말하듯 문장으로 바꿔서 읽어요 ---------- */
 const NAT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
@@ -688,7 +713,7 @@ const locBox = (what) => {
 <button class="btn solid" data-loc style="background:var(--green);min-height:3.8rem;font-size:1.15rem">${svg(I.pin, '#fff', 26)} 내 위치로 찾기</button>
 ${S.locState === 'denied' ? '<p class="small" style="color:var(--redInk)">위치를 받지 못했어요. 휴대폰 설정에서 위치 사용을 켜거나, 아래에 동네 이름을 적어 주세요.</p>' : '<p class="small">누르면 휴대폰이 위치 사용을 물어봐요. <b>허용</b>을 누르세요.</p>'}
 <label for="area">또는 동네 이름으로 찾기</label>
-<div style="display:flex;gap:.5rem"><input id="area" type="text" placeholder="예: 대구 북구 산격동" value="${esc(S.area)}"><button class="btn solid" id="areaGo" style="background:var(--green);flex:none;width:4.5rem">찾기</button></div></div>`;
+<div style="display:flex;gap:.5rem"><input id="area" type="text" placeholder="예: 대구 북구 산격동" value="${esc(S.area)}" aria-describedby="areaErr"><button class="btn solid" id="areaGo" ${S.searching ? 'disabled' : ''} style="background:var(--green);flex:none;min-width:4.5rem">${S.searching ? '찾는 중…' : '찾기'}</button></div><p class="err" id="areaErr" role="alert" hidden></p></div>`;
 };
 
 const pages = {
@@ -748,7 +773,8 @@ ${memoBox('medicine')}`;
   }
   return `${head('약 정보 찾기')}
 <label for="drug">약 이름을 적어 주세요</label>
-<div style="display:flex;gap:.5rem"><input id="drug" type="search" autocomplete="off" placeholder="예: 약봉투나 상자에 적힌 이름" value="${esc(D.q)}" aria-controls="drugSug"><button class="btn solid" id="drugGo" style="background:var(--blue);flex:none;width:4.5rem">찾기</button></div>
+<div style="display:flex;gap:.5rem"><input id="drug" type="search" autocomplete="off" placeholder="예: 약봉투나 상자에 적힌 이름" value="${esc(D.q)}" aria-controls="drugSug" aria-describedby="drugErr"><button class="btn solid" id="drugGo" ${D.state === 'loading' ? 'disabled' : ''} style="background:var(--blue);flex:none;min-width:4.5rem">${D.state === 'loading' ? '찾는 중…' : '찾기'}</button></div>
+<p class="err" id="drugErr" role="alert" hidden></p>
 <div id="drugSug" hidden aria-live="polite"></div>
 <p class="small">두세 글자만 적어도 비슷한 약 이름이 아래에 나와요. 띄어쓰기는 신경 쓰지 않아도 돼요.</p>
 ${D.state === 'loading' ? '<div class="card"><p>약 정보를 불러오는 중이에요…</p></div>' : ''}
@@ -903,11 +929,25 @@ ${rows.length ? rows.map((k) => `<div class="card"><h2>${names[k]}</h2><p style=
 
 const valid = Object.keys(pages);
 const current = () => { const p = location.hash.slice(1); return valid.includes(p) ? p : 'home'; };
+/* 눌렀던 버튼이 다시 그려져도 선택 위치를 잃지 않게 해요 (입력칸은 자판이 다시 뜨지 않게 제외) */
+const focusKey = () => {
+  const a = document.activeElement;
+  if (!a || !$('#app').contains(a) || /INPUT|TEXTAREA/.test(a.tagName)) return '';
+  if (a.id) return '#' + a.id;
+  const d = [...a.attributes].find((x) => x.name.startsWith('data-') && x.name !== 'data-label');
+  return d ? `[${d.name}="${CSS.escape(d.value)}"]` : '';
+};
+const TITLES = { home: '건강정보 직접찾기', medicine: '약 정보 찾기', hospital: '가까운 병원·약국', emergency: '응급실 찾기', booking: '병원 예약 연습', programs: '보건소 건강교실', notes: '불편한 점 모음' };
 const render = () => {
-  const page = current();
+  const page = current(), key = focusKey();
   $('#app').innerHTML = `<div class="wrap">${pages[page]()}</div>`;
+  const name = page === 'medicine' && S.drug.sel ? S.drug.sel.n : TITLES[page];
+  document.title = page === 'home' ? name : `${name} - 건강정보 직접찾기`;
+  if (key) { const el = $('#app').querySelector(key); if (el) el.focus({ preventScroll: true }); }
   if ($('#map')) drawMap(page === 'emergency' ? S.er : S.results);
 };
+/* 새 화면으로 넘어가면 화면 제목으로 선택 위치를 옮겨요 */
+const focusTitle = () => { const el = $('#app h1'); if (el) { el.tabIndex = -1; el.focus({ preventScroll: true }); } };
 const go = (p) => { if (current() === p) render(); else location.hash = p === 'home' ? '' : p; window.scrollTo(0, 0); };
 
 /* 예약 단계·약 상세 화면도 방문 기록에 남겨서 휴대폰 '뒤로' 버튼이 한 단계씩 돌아가게 해요 */
@@ -925,12 +965,15 @@ const syncFromHistory = () => {
 };
 let lastNav = '';
 const onNav = () => {
+  if (!$('#callDlg').hidden && !(history.state && history.state.dlg)) hideDlg(); /* 뒤로 가면 전화 확인 창만 닫혀요 */
   const key = location.href + '|' + JSON.stringify(history.state);
   if (key === lastNav) return; /* popstate와 hashchange가 함께 오면 한 번만 그려요 */
+  const first = !lastNav;
   lastNav = key;
   const p = current();
   if (p !== 'medicine' && S.speaking) stopSpeak(); /* 다른 화면으로 가면 읽기를 멈춰요 */
   syncFromHistory(); render(); window.scrollTo(0, 0);
+  if (!first) focusTitle();
   if (p === 'medicine') loadDrugs().catch(() => {}); /* 미리 받아 두면 적자마자 추천이 나와요 */
   if (p === 'hospital' && (S.pos || S.area) && S.resultFor !== S.dept) searchPlaces();
   if (p === 'emergency' && S.pos && S.erState === 'idle') searchER();
@@ -938,7 +981,7 @@ const onNav = () => {
 window.addEventListener('popstate', onNav);
 window.addEventListener('pagehide', () => { if (S.speaking) stopSpeak(); }); /* 창을 닫거나 다른 사이트로 가도 멈춰요 */
 window.addEventListener('hashchange', onNav);
-const bkGo = (patch) => { Object.assign(S.bk, patch); pushSub({ bk: S.bk.step }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0); };
+const bkGo = (patch) => { Object.assign(S.bk, patch); pushSub({ bk: S.bk.step }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0); focusTitle(); };
 
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button, a');
@@ -950,14 +993,14 @@ document.addEventListener('click', async (e) => {
     $('#callSub').textContent = sos ? '위급한 상황일 때만 눌러 주세요. 잘못 눌렀다면 "아니요"를 누르세요.' : `번호: ${n}`;
     $('#callYes').href = 'tel:' + n.replace(/[^0-9+]/g, '');
     $('#callYes').style.background = sos ? 'var(--red)' : 'var(--blue)';
-    $('#callDlg').hidden = false; $('#callNo').focus();
+    openDlg(t);
     return;
   }
-  if (t.id === 'callNo') { $('#callDlg').hidden = true; return; }
-  if (t.id === 'callYes') { setTimeout(() => { $('#callDlg').hidden = true; }, 300); return; }
+  if (t.id === 'callNo') { closeDlg(); return; }
+  if (t.id === 'callYes') { setTimeout(closeDlg, 300); return; }
   if (t.dataset.go) { go(t.dataset.go); return; }
   if (t.hasAttribute('data-loc')) { S.resultFor = ''; S.erState = 'idle'; askLocation(); return; }
-  if (t.id === 'areaGo') { const v = $('#area').value.trim(); if (!v) { toast('동네 이름을 적어 주세요'); return; } S.area = v; store.set('area', v); S.pos = null; S.locState = 'idle'; searchPlaces(); return; }
+  if (t.id === 'areaGo') { const v = $('#area').value.trim(); if (!v) { setErr('area', '동네 이름을 적어 주세요'); return; } S.area = v; store.set('area', v); S.pos = null; S.locState = 'idle'; searchPlaces(); return; }
   if (t.dataset.dept) { S.dept = t.dataset.dept; render(); if (S.pos || S.area) searchPlaces(); return; }
   if (t.dataset.center) { S.center = t.dataset.center; S.cat = '전체'; render(); return; }
   if (t.dataset.cat) { S.cat = t.dataset.cat; render(); return; }
@@ -976,7 +1019,7 @@ document.addEventListener('click', async (e) => {
     if (b) { S.drug.q = b; searchDrug(); window.scrollTo(0, 0); }
     return;
   }
-  if (t.dataset.drug) { const i = +t.dataset.drug; S.drug.sel = S.drug.list[i]; pushSub({ drug: i }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.drug) { const i = +t.dataset.drug; S.drug.sel = S.drug.list[i]; pushSub({ drug: i }); lastNav = location.href + '|' + JSON.stringify(history.state); render(); window.scrollTo(0, 0); focusTitle(); return; }
   if (t.id === 'drugBack') { history.back(); return; }
   if (t.id === 'drugSpeak') { speakDrug(); return; }
   if (t.id === 'copyNotes') {
@@ -985,9 +1028,18 @@ document.addEventListener('click', async (e) => {
     try { await navigator.clipboard.writeText(txt); toast('복사했어요'); } catch (err) { toast('복사가 막혀 있어요. 글을 길게 눌러 복사하세요'); }
   }
 });
+document.addEventListener('keydown', (e) => {
+  if (!$('#callDlg').hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closeDlg(); }
+    if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('#callNo') ? $('#callYes') : $('#callNo')).focus(); }
+    return;
+  }
+  if (e.key === 'Escape') hideSug();
+});
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'area') $('#areaGo').click(); if (e.key === 'Enter' && e.target.id === 'drug') { e.preventDefault(); $('#drugGo').click(); } });
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'drug') { clearTimeout(sugTimer); sugTimer = setTimeout(updateSug, 150); return; }
+  if (e.target.id === 'area') setErr('area', '');
+  if (e.target.id === 'drug') { setErr('drug', ''); clearTimeout(sugTimer); sugTimer = setTimeout(updateSug, 150); return; }
   const k = e.target.dataset && e.target.dataset.memo;
   if (k) { const m = store.get('memo', {}); m[k] = e.target.value; store.set('memo', m); }
 });
