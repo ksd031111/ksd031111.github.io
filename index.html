@@ -118,6 +118,11 @@ details.card>summary{color:var(--ink);min-height:3rem!important}
 .prog summary svg{flex:none}
 .prog .btn{width:100%;margin-top:.8rem}
 .prog[open] summary svg{transform:rotate(180deg)}
+/* 가게 문에 거는 팻말처럼: 색, 글자, 모양(○ ✕ ?)으로 함께 알려요 */
+.signed{overflow:hidden;padding-top:0}
+.sign{margin:0 -1rem;padding:.6rem 1rem .65rem;color:#fff;display:flex;align-items:center;gap:.7rem;line-height:1.35}
+.sign svg{flex:none;stroke-width:3.2}
+.sign b{display:block;font-size:1.35rem;font-weight:900}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 [hidden]{display:none!important}
 </style>
@@ -195,6 +200,7 @@ const searchPlaces = async () => {
   const dept = S.dept;
   if (!S.pos && !S.area) return;
   S.searching = true; render(); say('찾는 중이에요');
+  const hoursReady = loadHours();
   try {
     let list;
     if (S.pos) {
@@ -203,10 +209,10 @@ const searchPlaces = async () => {
       list = await searchKakao(`${S.area} ${dept}`, {});
     }
     if (dept !== '약국' && dept !== '보건소') list = list.filter((p) => /병원|의원|의료|한의|치과|보건/.test(p.category_name || ''));
-    S.results = list.slice(0, 10); S.resultFor = dept; S.mapFail = false;
+    S.results = list.slice(0, 10); S.resultFor = dept; S.mapFail = false; await hoursReady; signSnap = hoursDB ? snapNow() : '';
   } catch (e) { S.results = []; S.resultFor = dept; S.mapFail = true; }
   S.searching = false; render();
-  say(S.mapFail ? '지도를 불러오지 못했어요' : S.results.length ? `${dept} ${S.results.length}곳을 찾았어요` : `${josa(dept, '을', '를')} 찾지 못했어요`);
+  say(S.mapFail ? '지도를 불러오지 못했어요' : S.results.length ? `${dept} ${S.results.length}곳을 찾았어요${hoursDB ? `. 지금 연 곳은 ${openCount()}곳이에요` : ''}` : `${josa(dept, '을', '를')} 찾지 못했어요`);
 };
 const searchER = async () => {
   if (!S.pos) return;
@@ -233,13 +239,67 @@ const drawMap = async (list) => {
     }
     list.forEach((p, i) => {
       const pos = new kakao.maps.LatLng(+p.y, +p.x); bounds.extend(pos);
-      new kakao.maps.CustomOverlay({ map, position: pos, content: `<div style="background:#17714F;color:#fff;font:900 17px sans-serif;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${i + 1}</div>`, yAnchor: 0.5 });
+      new kakao.maps.CustomOverlay({ map, position: pos, content: `<div style="background:${current() === 'emergency' ? '#C62828' : (SIGN[(placeState(p) || {}).st] || { color: '#1A2433' }).color};color:#fff;font:900 17px sans-serif;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${i + 1}</div>`, yAnchor: 0.5 });
     });
     if (list.length) map.setBounds(bounds);
   } catch (e) { box.innerHTML = '<p class="small" style="padding:1rem">지도를 표시할 수 없어요.</p>'; }
 };
-const placeCard = (p, i, color) => `<div class="card place">
-<div style="display:flex;gap:.6rem;align-items:flex-start"><span class="badge" style="background:${color};color:#fff;font-size:.95rem">${i + 1}</span>
+const nowText = () => { const k = kst(Date.now()); return `${DAYNAME[k.dow]}${hoursDB.holidays.has(k.key(0)) ? '(공휴일)' : ''} ${sayTime(k.min)}`; };
+/* ---------- 지금 열었는지 (hours.json: 국립중앙의료원 병원·약국 시간) ---------- */
+let hoursDB = null, hoursLoading = null;
+const telKey = (t) => String(t || '').replace(/\D/g, '');
+const placeKey = (n) => String(n || '').replace(/\([^)]*\)|\s|의료법인|사회복지법인|재단법인/g, '');
+const loadHours = () => hoursLoading || (hoursLoading = (async () => {
+  const r = await fetch('hours.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('nohours');
+  const j = await r.json(), byTel = new Map(), byName = new Map();
+  const add = (m, k, v) => { if (k) { if (m.has(k)) m.get(k).push(v); else m.set(k, [v]); } };
+  for (const it of j.items) { add(byTel, telKey(it[1]), it); add(byName, placeKey(it[0]), it); }
+  hoursDB = { byTel, byName, holidays: new Set(j.holidays), updated: j.updated };
+})().catch(() => { hoursLoading = null; })); /* 자료가 없으면 팻말을 아예 보여주지 않아요 */
+const meters = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371000; };
+/* 같은 곳 찾기: 전화번호나 이름이 같고 위치도 가까워야 해요 */
+const findHours = (p) => {
+  const near = (list, max) => (list || []).map((it) => [meters(+p.y, +p.x, it[2], it[3]), it]).filter((x) => x[0] <= max).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const same = (l) => (l.length && l.every((it) => it[4] === l[0][4]) ? l[0] : null);
+  const tel = near(hoursDB.byTel.get(telKey(p.phone)), 300), nm = near(hoursDB.byName.get(placeKey(p.place_name)), 150);
+  return tel.find((it) => nm.includes(it)) || same(tel) || same(nm);
+};
+const DAYNAME = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+const sayTime = (m) => { m %= 1440; if (m === 0) return '밤 12시'; if (m === 720) return '낮 12시'; const hh = Math.floor(m / 60), mm = m % 60; return `${hh < 6 ? '새벽' : hh < 12 ? '오전' : hh < 18 ? '오후' : hh < 21 ? '저녁' : '밤'} ${hh > 12 ? hh - 12 : hh}시${mm ? ` ${mm}분` : ''}`; };
+/* 휴대폰 시간대와 상관없이 한국 시간으로 계산해요 */
+const kst = (now) => { const d = new Date(now + 9 * 3600000); return { key: (n) => new Date(now + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10), dow: (d.getUTCDay() + 6) % 7, min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+const openState = (days, holidays, now = Date.now()) => {
+  const list = days.split(','), k = kst(now);
+  const span = (n) => { /* n일 뒤의 [여는 분, 닫는 분] */
+    const s = holidays.has(k.key(n)) ? list[7] : list[(((k.dow + n) % 7) + 7) % 7];
+    if (!s) return null;
+    const a = +s.slice(0, 2) * 60 + +s.slice(2, 4); let b = +s.slice(4, 6) * 60 + +s.slice(6, 8); if (b <= a) b += 1440;
+    return [a, b];
+  };
+  const y = span(-1), t = span(0);
+  if (t && t[1] - t[0] >= 1439) return { st: 'open', line: '오늘 24시간 열어요' };
+  if (y && y[1] > 1440 && k.min < y[1] - 1440) return { st: 'open', line: `${sayTime(y[1])}에 닫아요` };
+  if (t && k.min >= t[0] && k.min < t[1]) { const left = t[1] - k.min; return { st: 'open', line: left <= 60 ? `${left}분 뒤에 닫아요` : `${sayTime(t[1])}에 닫아요`, lunch: k.min >= 720 && k.min < 840 }; }
+  if (t && k.min < t[0]) return { st: 'closed', line: `오늘 ${sayTime(t[0])}에 열어요` };
+  for (let n = 1; n <= 7; n++) { const s = span(n); if (s) return { st: 'closed', line: `${n === 1 ? '내일' : DAYNAME[(k.dow + n) % 7]} ${sayTime(s[0])}에 열어요` }; }
+  return { st: 'closed', line: '여는 날을 전화로 확인하세요' };
+};
+const placeState = (p) => { if (!hoursDB) return null; const it = findHours(p); return it ? openState(it[4], hoursDB.holidays) : { st: 'unknown', line: '가기 전에 전화로 확인하세요' }; };
+const SIGN = {
+  open: { color: '#17714F', text: '지금 열었어요', icon: '<circle cx="12" cy="12" r="8.5"/>' },
+  closed: { color: '#C62828', text: '지금 닫았어요', icon: '<path d="M6 6l12 12M18 6L6 18"/>' },
+  unknown: { color: '#566273', text: '시간을 몰라요', icon: '<path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3"/><path d="M12 18.5v.1"/>' }
+};
+const signHTML = (p, s) => { const g = SIGN[s.st]; return `<div class="sign" style="background:${g.color}">${svg(g.icon, '#fff', 34)}<p><b>${g.text}</b>${esc(s.line)}${s.lunch && S.dept !== '약국' ? '<br>점심시간일 수 있으니 전화하고 가세요' : ''}</p></div>`; };
+const openCount = () => S.results.filter((p) => (placeState(p) || {}).st === 'open').length;
+/* 1분마다 다시 보고, 바뀐 곳이 있을 때만 새로 그려요 */
+let signSnap = '';
+const snapNow = () => S.results.map((p) => JSON.stringify(placeState(p))).join();
+setInterval(() => { if (current() !== 'hospital' || !hoursDB || !S.results.length || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || !$('#callDlg').hidden) return; const n = snapNow(); if (n !== signSnap) { signSnap = n; render(); } }, 60000);
+
+const placeCard = (p, i, color, s = null) => `<div class="card place${s ? ' signed' : ''}"${s ? ` style="border-color:${SIGN[s.st].color}"` : ''}>${s ? signHTML(p, s) : ''}
+<div style="display:flex;gap:.6rem;align-items:flex-start"><span class="badge" style="background:${s ? SIGN[s.st].color : color};color:#fff;font-size:.95rem">${i + 1}</span>
 <div style="flex:1"><h2>${esc(p.place_name)}</h2><p class="sub" style="font-size:.95rem">${esc(fmtDist(p.distance))}</p><p class="small">${esc(p.road_address_name || p.address_name)}</p></div></div>
 <div class="grid3">
 ${p.phone ? `<button class="btn solid" style="background:${color}" data-call="${esc(p.phone)}" data-label="${esc(p.place_name)}">전화</button>` : '<span class="btn" style="color:var(--sub)">번호 없음</span>'}
@@ -828,9 +888,9 @@ ${locBox(S.dept)}
 ${S.searching ? '<div class="card"><p>찾는 중이에요…</p></div>' : ''}
 ${has && S.mapFail ? `<div class="card" style="border-color:var(--warn)"><p><b>지도 서비스를 지금 불러오지 못했어요.</b></p><p class="small">근처에 ${esc(josa(S.dept, '이', '가'))} 없는 게 아니에요. 인터넷 연결을 확인하고 다시 눌러 보거나, 아래 카카오맵에서 찾아보세요.</p>
 ${ext(`https://map.kakao.com/link/search/${encodeURIComponent((S.area ? S.area + ' ' : '') + S.dept)}`, 'btn solid', 'background:var(--green)', `카카오맵에서 ${esc(S.dept)} 찾기`)}</div>` : ''}
-${has && !S.mapFail ? (S.results.length ?`<div id="map" role="img" aria-label="지도: 내 위치와 찾은 곳"></div>${S.results.map((p, i) => placeCard(p, i, 'var(--green)')).join('')}` : `<div class="card"><p>가까운 곳에서 ${esc(josa(S.dept, '을', '를'))} 찾지 못했어요.</p><p class="small">다른 진료과를 누르거나 동네 이름으로 찾아보세요.</p></div>`) : ''}
+${has && !S.mapFail ? (S.results.length ?`<div id="map" role="img" aria-label="지도: 내 위치와 찾은 곳"></div>${hoursDB ? `<p class="sub"><b>${nowText()}</b> 기준이에요. 초록은 연 곳, 빨강은 닫은 곳이에요.</p>` : ''}${S.results.map((p, i) => placeCard(p, i, 'var(--ink)', placeState(p))).join('')}` : `<div class="card"><p>가까운 곳에서 ${esc(josa(S.dept, '을', '를'))} 찾지 못했어요.</p><p class="small">다른 진료과를 누르거나 동네 이름으로 찾아보세요.</p></div>`) : ''}
 ${ext('https://www.e-gen.or.kr', 'go', 'background:var(--ink)', `<span><b>밤·휴일 문 연 병원·약국</b><small>응급의료포털 E-Gen</small></span>${svg(I.arrow, '#fff')}`)}
-<p class="small">장소 정보: 카카오맵. 진료시간은 바뀔 수 있으니 가기 전에 전화로 확인하세요.</p>
+<p class="small">장소 정보: 카카오맵${hoursDB ? `, 여는 시간: 국립중앙의료원 (${hoursDB.updated} 기준)` : ''}. 점심시간이나 임시 휴무는 다를 수 있으니 가기 전에 전화로 확인하세요.</p>
 ${memoBox('hospital')}`;
 },
 
