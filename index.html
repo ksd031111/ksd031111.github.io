@@ -24,7 +24,7 @@ h1{margin:0;font-size:1.6rem;font-weight:900;line-height:1.2}
 h2{margin:0;font-size:1.15rem;font-weight:700}
 p{margin:0}
 .sub{color:var(--sub)}
-.small{font-size:.83rem;color:var(--sub);line-height:1.55}
+.small{font-size:.95rem;color:var(--sub);line-height:1.55}
 .top{display:flex;align-items:center;gap:.6rem}
 .back{width:3rem;height:3rem;flex:none;border-radius:.8rem;border:2px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 button,a{font:inherit;text-decoration:none}
@@ -49,12 +49,12 @@ h1:focus{outline:none}
 .sugItem{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:.7rem .8rem;min-height:3.4rem;cursor:pointer}
 .sugItem:first-of-type{border-top:0}.sugItem b{font-size:1.05rem;line-height:1.35}
 .sugItem:hover,.sugItem:active{background:var(--blueBg)}
-.go b{display:block;font-size:1.1rem;font-weight:900}.go small{font-size:.85rem;opacity:.9}
+.go b{display:block;font-size:1.1rem;font-weight:900}.go small{font-size:.95rem;opacity:.9}
 input,textarea{font:inherit;font-size:max(16px,1.1rem);color:var(--ink);background:var(--card);border:2px solid var(--blue);border-radius:.8rem;padding:.7rem .9rem;width:100%}
 textarea{min-height:6rem;resize:vertical;border-color:var(--line)}
 label{font-weight:700}
-.badge{font-size:.8rem;font-weight:700;border-radius:999px;padding:.15rem .6rem;white-space:nowrap}
-.demo{font-size:.8rem;font-weight:700;color:var(--warn);background:var(--warnBg);border-radius:.6rem;padding:.35rem .6rem;align-self:flex-start}
+.badge{font-size:.95rem;font-weight:700;border-radius:999px;padding:.15rem .6rem;white-space:nowrap}
+.demo{font-size:.95rem;font-weight:700;color:var(--warn);background:var(--warnBg);border-radius:.6rem;padding:.35rem .6rem;align-self:flex-start}
 .num{font-weight:900;white-space:nowrap}
 #map{height:220px;border-radius:1rem;border:2px solid var(--line);overflow:hidden;background:#e8ecf1}
 .place h2{font-size:1.15rem;font-weight:900}
@@ -104,6 +104,20 @@ html.big .bagDose div+div{border-left:0;border-top:2px solid var(--blue)}
 .tags{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.2rem}
 .tags b{background:var(--blueBg);border-radius:.5rem;padding:.2rem .6rem}
 .careStop .tags b{background:var(--card);border:1px solid var(--redInk)}
+/* 누르는 것은 진한 테두리, 읽는 칸은 테두리 없이 */
+.btn,.chip,.tile{border-color:#6F7D90}
+.card{border-color:transparent}
+button.card,details.card{border-color:#6F7D90}
+details.card>summary{color:var(--ink);min-height:3rem!important}
+@media (max-width:359px){.bagFace{flex-direction:column;align-items:flex-start}html.big .grid2{grid-template-columns:minmax(0,1fr)}html.big .tile{min-height:5rem}}
+.tile .ico{width:3.6rem;height:3.6rem}
+.tile .ico svg{width:2.4rem;height:2.4rem}
+.prog summary{display:flex;justify-content:space-between;align-items:center;gap:.6rem;min-height:3.6rem;cursor:pointer;list-style:none}
+.prog summary::-webkit-details-marker{display:none}
+.prog summary b{display:block;font-size:1.2rem;font-weight:900;line-height:1.3}
+.prog summary svg{flex:none}
+.prog .btn{width:100%;margin-top:.8rem}
+.prog[open] summary svg{transform:rotate(180deg)}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 [hidden]{display:none!important}
 </style>
@@ -215,18 +229,18 @@ const drawMap = async (list) => {
     const bounds = new kakao.maps.LatLngBounds();
     if (S.pos) {
       bounds.extend(center);
-      new kakao.maps.CustomOverlay({ map, position: center, content: '<div style="background:#C62828;color:#fff;font:700 13px sans-serif;padding:4px 8px;border-radius:999px;border:2px solid #fff">나</div>', yAnchor: 0.5 });
+      new kakao.maps.CustomOverlay({ map, position: center, content: '<div style="background:#C62828;color:#fff;font:700 16px sans-serif;padding:4px 8px;border-radius:999px;border:2px solid #fff">나</div>', yAnchor: 0.5 });
     }
     list.forEach((p, i) => {
       const pos = new kakao.maps.LatLng(+p.y, +p.x); bounds.extend(pos);
-      new kakao.maps.CustomOverlay({ map, position: pos, content: `<div style="background:#17714F;color:#fff;font:900 14px sans-serif;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${i + 1}</div>`, yAnchor: 0.5 });
+      new kakao.maps.CustomOverlay({ map, position: pos, content: `<div style="background:#17714F;color:#fff;font:900 17px sans-serif;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${i + 1}</div>`, yAnchor: 0.5 });
     });
     if (list.length) map.setBounds(bounds);
   } catch (e) { box.innerHTML = '<p class="small" style="padding:1rem">지도를 표시할 수 없어요.</p>'; }
 };
 const placeCard = (p, i, color) => `<div class="card place">
 <div style="display:flex;gap:.6rem;align-items:flex-start"><span class="badge" style="background:${color};color:#fff;font-size:.95rem">${i + 1}</span>
-<div style="flex:1"><h2>${esc(p.place_name)}</h2><p class="sub" style="font-size:.9rem">${esc(fmtDist(p.distance))}</p><p class="small">${esc(p.road_address_name || p.address_name)}</p></div></div>
+<div style="flex:1"><h2>${esc(p.place_name)}</h2><p class="sub" style="font-size:.95rem">${esc(fmtDist(p.distance))}</p><p class="small">${esc(p.road_address_name || p.address_name)}</p></div></div>
 <div class="grid3">
 ${p.phone ? `<button class="btn solid" style="background:${color}" data-call="${esc(p.phone)}" data-label="${esc(p.place_name)}">전화</button>` : '<span class="btn" style="color:var(--sub)">번호 없음</span>'}
 <a class="btn" href="https://map.kakao.com/link/to/${encodeURIComponent(p.place_name)},${p.y},${p.x}" target="_blank" rel="noopener">길찾기</a>
@@ -548,7 +562,7 @@ const summarizeDrug = (p) => {
   if (/80세\s*이상/.test(oldNo)) checks.push({ t: `80세 이상 어르신은 이 약을 ${v}지 마세요.`, strong: true });
   else if (/(쇠약|혼란|심한)[^,]{0,12}(고령자|노인)/.test(oldNo)) checks.push({ t: `몸 상태에 따라 이 약을 ${v}면 안 되는 어르신이 있어요. 약사에게 꼭 물어보세요.`, strong: true });
   else if (oldNo) checks.push({ t: `어르신(고령자)은 이 약을 ${v}지 말라고 되어 있어요.`, strong: true });
-  else if (warnS.some((s) => /고령자|노인|65세\s*이상/.test(s))) checks.push({ t: `어르신(고령자)은 ${v}기 전에 의사·약사와 먼저 상의하세요.` });
+  else if (warnS.some((s) => /고령자|노인|65세\s*이상/.test(s))) checks.push({ t: `어르신(고령자)은 ${v}기 전에 의사나 약사와 먼저 상의하세요.` });
   const forbid = [], consult = [], sites = [], cutTags = [];
   for (const s0 of warnS) {
     const head = cutHead(s0), s = head ? s0.slice(head.length) : s0;
@@ -564,22 +578,22 @@ const summarizeDrug = (p) => {
   if (forbid.length) checks.push({ t: `이런 병이 있으면 이 약을 ${v}지 마세요.`, tags: forbid, strong: true });
   if (ask.length) checks.push({ t: `이런 병이 있으면 ${v}기 전에 꼭 약사에게 확인하세요.`, tags: ask, strong: true, ask: true });
   if (sites.length) checks.push({ t: '이런 곳에는 쓰지 마세요.', tags: sites, strong: true, place: true });
-  if (consultOnly.length) checks.push({ t: `이런 병이 있으면 ${v}기 전에 의사·약사와 상의하세요.`, tags: consultOnly });
+  if (consultOnly.length) checks.push({ t: `이런 병이 있으면 ${v}기 전에 의사나 약사와 상의하세요.`, tags: consultOnly });
   if (warnS.some((s) => warnLevel(s) === 'forbid' && /과민증|알레르기/.test(s))) checks.push({ t: `이 약이나 비슷한 약에 알레르기가 있었던 분은 ${v}지 마세요.`, strong: true });
   /* 설명서에 "하지 마십시오"가 있는데 위에서 쉬운 말로 못 옮겼으면 꼭 원문을 보게 해요 */
   if (!checks.some((c) => c.strong && !c.ask) && warnS.some((s) => FORBID_RE.test(s))) checks.push({ t: `설명서에 ${v}면 안 되는 경우가 적혀 있어요. 아래 설명서 원문을 확인하거나 약사에게 물어보세요.`, strong: true });
   if ([p.w, p.a, p.i, p.u].some((x) => x && (x.match(/\(/g) || []).length > (x.match(/\)/g) || []).length)) checks.push({ t: '설명서 글이 일부 빠져 있을 수 있어요. 약사에게 꼭 물어보세요.', strong: true, ask: true });
-  if (/아세트아미노펜[^.]*(포함|함유)[^.]*함께 복용하지 마/.test(all)) checks.push({ t: '아세트아미노펜(타이레놀 성분)이 든 다른 약과 같이 먹지 마세요. 감기약·진통제에 많이 들어 있어 겹치면 간이 상할 수 있어요.', strong: true });
+  if (/아세트아미노펜[^.]*(포함|함유)[^.]*함께 복용하지 마/.test(all)) checks.push({ t: '아세트아미노펜(타이레놀 성분)이 든 다른 약과 같이 먹지 마세요. 감기약이나 진통제에 많이 들어 있어 겹치면 간이 상할 수 있어요.', strong: true });
   if (/음주하지 마|술을 마시지 마/.test(all)) checks.push({ t: '약을 먹는 동안에는 술을 마시지 마세요.' });
-  else if (/음주|알코올/.test(all)) checks.push({ t: '술을 자주 드시는 분은 의사·약사와 먼저 상의하세요.' });
+  else if (/음주|알코올/.test(all)) checks.push({ t: '술을 자주 드시는 분은 의사나 약사와 먼저 상의하세요.' });
   if (/운전/.test(all) && /졸음|졸릴/.test(all)) checks.push({ t: '졸릴 수 있어요. ' + ved + ' 뒤에는 운전이나 위험한 일을 하지 마세요.' });
   else if (/졸음|졸릴/.test(all)) checks.push({ t: '졸릴 수 있어요.' });
   const apap = checks.some((c) => /아세트아미노펜/.test(c.t));
-  if (!apap && (/(해열진통제|감기약)[^.]*함께 복용하지 마/.test(p.i || '') || /다른 (해열진통제|감기약)[^.]*복용하지 마/.test(all))) checks.push({ t: '다른 감기약·진통제와 같이 먹지 마세요.' });
+  if (!apap && (/(해열진통제|감기약)[^.]*함께 복용하지 마/.test(p.i || '') || /다른 (해열진통제|감기약)[^.]*복용하지 마/.test(all))) checks.push({ t: '다른 감기약이나 진통제와 같이 먹지 마세요.' });
   if (p.i) checks.push({ t: '다른 약을 드시고 있으면 약사에게 약봉투를 꼭 보여 주세요.' });
   const stops = SYM.filter((w) => (p.s || '').includes(w)).slice(0, 5).map((w) => SYM_LABEL[w] || w);
   const dm = [p.a, p.s, p.w].join(' ').match(/(\d+\s*(?:일|주|개월))\s*(?:정도|이상|간|동안)?[^.]*?(?:복용|사용)[^.]*?(?:개선|좋아지|낫)/);
-  const duration = dm ? `${dm[1].replace(/\s/g, '')} 정도 ${dose.topical ? '써도' : '먹어도'} 좋아지지 않으면 멈추고 의사·약사와 상의하세요.` : '';
+  const duration = dm ? `${dm[1].replace(/\s/g, '')} 정도 ${dose.topical ? '써도' : '먹어도'} 좋아지지 않으면 멈추고 의사나 약사와 상의하세요.` : '';
   const uses = easyUses(p.e);
   return { kind: drugKind(p), uses, use: uses.length ? '' : easyText(splitS(p.e)[0] || ''), dose, checks, stops, duration };
 };
@@ -712,7 +726,8 @@ const easyDose = (src) => {
 };
 
 /* ---------- 화면 ---------- */
-const head = (title, color = '') => `<div class="top"><button class="back" data-go="home" aria-label="처음 화면으로">${svg(I.back, 'currentColor', 26)}</button><h1 style="${color}">${title}</h1></div>`;
+const dots = (s) => s.replace(/ · /g, ', '); /* 줄 맨 앞에 가운뎃점이 오지 않게 */
+const head = (title, color = '') => `<button class="backText" data-go="home">${svg(I.back, 'currentColor', 24)} 처음으로</button><h1 style="${color}">${title}</h1>`;
 const memoBox = (page) => `<details class="card"><summary style="font-weight:700;cursor:pointer;min-height:2.4rem;display:flex;align-items:center;gap:.4rem">${svg(I.memo, 'var(--purple)', 22)} 이 화면에서 불편한 점 적기</summary>
 <label for="memo-${page}" class="small">시험해 보면서 느낀 점을 적으면 이 휴대폰에 저장돼요.</label>
 <textarea id="memo-${page}" data-memo="${page}" placeholder="예: 글씨가 작아요, 버튼 위치가 헷갈려요">${esc(store.get('memo', {})[page] || '')}</textarea></details>`;
@@ -775,13 +790,13 @@ ${askFirst.length ? `<section class="care careStop"><h2>${verb}기 전에 꼭 �
 ${m.duration ? `<li>${esc(m.duration)}</li>` : ''}</ul></section>
 <section class="care"><h2>${d.topical ? '어디에 쓰는 약인가요?' : '어디에 먹는 약인가요?'}</h2>
 ${/영양제/.test(m.kind) && m.uses.length ? '<p>이럴 때 영양을 보충해요</p>' : ''}
-${m.uses.length ? `<div class="tags">${m.uses.slice(0, 8).map((u) => `<b>${esc(u)}</b>`).join('')}${m.uses.length > 8 ? `<span>외 ${m.uses.length - 8}가지</span>` : ''}</div>` : `<p>${esc(m.use)}</p>`}</section>
+${m.uses.length ? `<div class="tags">${m.uses.slice(0, 6).map((u) => `<b>${esc(u)}</b>`).join('')}${m.uses.length > 6 ? `<span>외 ${m.uses.length - 6}가지</span>` : ''}</div>` : `<p>${esc(m.use)}</p>`}</section>
 ${p.m ? `<details class="card" id="bigPhoto"><summary class="openRow">약 사진 크게 보기</summary><img src="${esc(p.m)}" alt="${esc(mainName)} 큰 사진" loading="lazy" referrerpolicy="no-referrer" style="max-width:100%;border-radius:.6rem"></details>` : ''}
 <p class="sub">만든 곳: ${esc(p.c)}</p>
 <details class="card"><summary style="font-weight:700;cursor:pointer;min-height:2.6rem;display:flex;align-items:center">식약처 설명서 원문 전체 보기</summary>
 ${raw.map((r) => `<div><b>${r[0]}</b><p class="sub" style="margin-top:.2rem">${esc(r[1])}</p></div>`).join('')}
 </details>
-<p class="small">위 내용은 식품의약품안전처 'e약은요' 설명서${D.meta ? '(' + esc(D.meta) + ' 기준)' : ''}에서 어르신께 중요한 부분만 골라 쉽게 정리한 거예요. 정확한 내용은 원문을 확인하고, 약을 바꾸거나 끊기 전에는 꼭 의사·약사와 상의하세요.</p>
+<p class="small">위 내용은 식품의약품안전처 'e약은요' 설명서${D.meta ? '(' + esc(D.meta) + ' 기준)' : ''}를 쉽게 줄인 글이에요. 약을 바꾸거나 끊기 전에는 꼭 의사나 약사와 상의하세요.</p>
 ${memoBox('medicine')}`;
   }
   return `${head('약 정보 찾기')}
@@ -799,7 +814,7 @@ ${D.fuzzy.map((b, i) => `<button class="btn" data-fuzzy="${i}" style="min-height
 ${D.state === 'idle' ? `<div class="card"><h2>이런 내용을 쉽게 알려드려요</h2>
 <p>어디에 먹나요 · 어떻게 먹나요 · 꼭 조심할 점 · 같이 먹으면 안 되는 것 · 보관법</p>
 <p class="small">식품의약품안전처 'e약은요' 정보예요. 약국에서 사는 일반의약품만 찾을 수 있어요.</p></div>` : ''}
-<p class="small">약을 바꾸거나 끊기 전에는 꼭 의사·약사와 상의하세요.</p>
+<p class="small">약을 바꾸거나 끊기 전에는 꼭 의사나 약사와 상의하세요.</p>
 ${memoBox('medicine')}`;
 },
 
@@ -820,7 +835,7 @@ ${memoBox('hospital')}`;
 },
 
 emergency: () => `${head('응급실 찾기', 'color:var(--redInk)')}
-<button class="sos" data-call="119" data-label="119">${svg(I.phone, '#fff', 40)}<span><b>119 전화하기</b><span>숨쉬기 힘들 때 · 가슴이 아플 때 · 쓰러졌을 때</span></span></button>
+<button class="sos" data-call="119" data-label="119">${svg(I.phone, '#fff', 40)}<span><b>119 전화하기</b><span>숨쉬기 힘들 때, 가슴이 아플 때, 쓰러졌을 때</span></span></button>
 <p class="small">누르면 한 번 더 물어본 뒤에 전화를 걸어요.</p>
 <h2>가까운 응급실</h2>
 ${S.locState === 'ok' ? '' : `<button class="btn solid" data-loc style="background:var(--ink);min-height:3.8rem;font-size:1.1rem">${svg(I.pin, '#fff', 26)} ${S.locState === 'asking' ? '위치 확인 중…' : '내 위치로 응급실 찾기'}</button>${S.locState === 'denied' ? '<p class="small" style="color:var(--redInk)">위치를 받지 못했어요. 아래 E-Gen에서 찾아 주세요.</p>' : ''}`}
@@ -908,22 +923,21 @@ programs: () => {
 <div class="grid2">${CENTERS.map((c) => `<button class="chip" style="min-height:3.4rem;flex-direction:column;gap:0;${c.id === C.id ? on : ''}" data-center="${c.id}" aria-pressed="${c.id === C.id}"><span style="font-size:1.05rem">${c.name}</span><span class="small" style="${c.id === C.id ? 'color:#fff' : ''}">${c.tag}</span></button>`).join('')}</div>
 <div class="card" style="border-color:var(--purple)">
 <h2 style="font-size:1.2rem">대구 ${C.name}</h2>
-<p class="sub">${C.addr}</p>
+<p class="sub">${dots(C.addr)}</p>
 <div class="grid2">
 <button class="btn" data-call="${C.tel}" data-label="${C.telLabel}">${C.telLabel}</button>
 <a class="btn solid" style="background:var(--purple)" href="https://map.kakao.com/link/search/${encodeURIComponent(C.mapq)}" target="_blank" rel="noopener">길찾기</a>
 </div></div>
 <div class="grid3">${cats.map((c) => `<button class="chip" style="${S.cat === c ? on : ''}" data-cat="${c}" aria-pressed="${S.cat === c}">${c}</button>`).join('')}</div>
-${list.map((p) => `<div class="card">
-<span class="badge" style="color:var(--purple);background:var(--purpleBg);align-self:flex-start">${p.cat}</span>
-<h2 style="font-size:1.25rem;font-weight:900">${p.title}</h2>
-<div style="display:flex;flex-direction:column;gap:.35rem">
-<p><b>누가</b> · ${p.who}</p>
-<p><b>무엇을</b> · ${p.what}</p>
-<p><b>어디서</b> · ${p.where}</p>
+<p class="sub">제목을 누르면 자세한 내용이 나와요.</p>
+${list.map((p) => `<details class="card prog"><summary><span><span class="small">${p.cat}</span><b>${p.title}</b></span>${svg('<path d="M6 9l6 6 6-6"/>', 'var(--purple)')}</summary>
+<div style="display:flex;flex-direction:column;gap:.5rem">
+<p><b>누가</b> ${dots(p.who)}</p>
+<p><b>무엇을</b> ${dots(p.what)}</p>
+<p><b>어디서</b> ${dots(p.where)}</p>
 </div>
 <button class="btn solid" style="background:var(--purple);min-height:3.4rem;font-size:1.05rem" data-call="${p.tel}" data-label="${p.label}">${svg(I.phone, '#fff', 22)} <span>전화로 물어보기<br><span class="num">${p.tel}</span></span></button>
-</div>`).join('')}
+</details>`).join('')}
 <p class="small">출처: ${C.src} (2026년 11월 확인). 일정과 신청 방법은 바뀔 수 있으니 전화로 꼭 확인하세요.</p>
 <a class="go" style="background:var(--ink)" href="${C.web}" target="_blank" rel="noopener"><span><b>${C.name} 누리집 공지 보기</b><small>새로 열리는 교실 모집 소식</small></span>${svg(I.arrow, '#fff')}</a>
 ${memoBox('programs')}`;
