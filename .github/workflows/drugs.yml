@@ -60,7 +60,8 @@ jobs:
               if not t:
                   return ""
               t = html.unescape(str(t))
-              t = re.sub(r"<[^>]+>", " ", t)
+              # 진짜 HTML 태그만 지워요. "청소율 <10 mL/min" 같은 부등호 뒤의 글은 남겨야 해요.
+              t = re.sub(r"</?(?:p|br|hr|b|i|u|sub|sup|span|div|font|strong|em|table|tbody|thead|tr|td|th|ul|ol|li|a|img|h[1-6])(?:\s[^<>]*)?/?>|<!--.*?-->", " ", t, flags=re.I | re.S)
               return re.sub(r"\s+", " ", t).strip()
 
           first = get(1)
