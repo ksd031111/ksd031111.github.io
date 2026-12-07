@@ -70,7 +70,6 @@ html.big .tile{padding:.7rem;font-size:1.12rem}
 html.big .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
 html.big .place .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
 html.big .chip{padding:.3rem .2rem}
-.practice{background:var(--warnBg);color:var(--warn);border:2px solid var(--warn);border-radius:.8rem;padding:.6rem .8rem;font-weight:700}
 /* 약봉투: 접힌 윗덮개와 파란 인쇄 줄 (약 설명 화면에만 써요) */
 .backText{align-self:flex-start;min-height:3rem;padding:0 1rem 0 .5rem;display:flex;align-items:center;gap:.2rem;border:2px solid var(--ink);border-radius:.8rem;background:var(--card);color:var(--ink);font-weight:700}
 .bag{position:relative;background:var(--card);border:2px solid var(--blue);border-top:0;margin-top:1.3rem;padding-bottom:1rem}
@@ -863,7 +862,7 @@ home: () => `
 <div class="grid2">
 <button class="tile" data-go="medicine"><span class="ico" style="background:var(--blueBg)">${svg(I.pill, 'var(--blue)')}</span>약 정보<br>찾기</button>
 <button class="tile" data-go="hospital"><span class="ico" style="background:var(--greenBg)">${svg(I.hosp, 'var(--green)')}</span>가까운<br>병원·약국</button>
-<button class="tile" data-go="booking"><span class="ico" style="background:var(--brownBg)">${svg(I.cal, 'var(--brown)')}</span>병원<br>예약 연습</button>
+<button class="tile" data-go="booking"><span class="ico" style="background:var(--brownBg)">${svg(I.cal, 'var(--brown)')}</span>병원<br>예약</button>
 <button class="tile" data-go="programs"><span class="ico" style="background:var(--purpleBg)">${svg(I.ppl, 'var(--purple)')}</span>보건소<br>건강교실</button>
 </div>
 <div class="card"><h2 class="sub" style="font-size:1rem">정보는 여기에서 가져와요</h2><p class="sub">약 정보: 식품의약품안전처<br>병원·약국·응급실 위치: 카카오맵<br>건강교실: 보건소·대구시 안내</p></div>
@@ -964,19 +963,18 @@ ${memoBox('emergency')}`,
 
 booking: () => {
   const B = S.bk;
-  const practice = '<p class="practice">연습용 화면이에요. 진짜 병원에 예약되지 않아요.</p>';
   const steps = ['진료과', '날짜', '시간', '병원'];
   const bar = `<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem">${steps.map((t, i) => `<div style="text-align:center"><div style="height:.45rem;border-radius:999px;background:${i < B.step ? 'var(--brown)' : 'var(--line)'}"></div><span class="small" style="${i + 1 === B.step ? 'color:var(--brown);font-weight:700' : ''}">${i + 1}. ${t}</span></div>`).join('')}</div>`;
   const chosen = () => `<div class="card" style="border-color:var(--brown);gap:.2rem">
 ${B.dept ? `<p><b>진료과</b> · ${B.dept}</p>` : ''}${B.day !== null ? `<p><b>날짜</b> · ${bkDays()[B.day].label}</p>` : ''}${B.time !== null ? `<p><b>시간</b> · ${BK_TIMES[B.time]}</p>` : ''}</div>`;
   const backBtn = B.step > 1 && B.step < 5 ? `<button class="btn" id="bkBack" style="border-color:var(--ink)">${svg(I.back, 'currentColor', 22)} 이전 단계로</button>` : '';
 
-  if (B.step === 1) return `${head('병원 예약 연습')}${practice}${bar}
+  if (B.step === 1) return `${head('병원 예약')}${bar}
 <h2 style="font-size:1.3rem">어느 진료과에 가실 건가요?</h2>
 <div class="grid2">${BK_DEPTS.map((d) => `<button class="tile" style="min-height:5.2rem;justify-content:center;font-size:1.2rem" data-bk-dept="${d[0]}"><span>${d[0]}</span><span class="small" style="font-weight:500">${d[1]}</span></button>`).join('')}</div>
 ${memoBox('booking')}`;
 
-  if (B.step === 2) return `${head('병원 예약 연습')}${practice}${bar}${chosen()}
+  if (B.step === 2) return `${head('병원 예약')}${bar}${chosen()}
 <h2 style="font-size:1.3rem">언제 가실 건가요?</h2>
 <div class="grid3">${bkDays().map((d, i) => bkDayFull(i)
     ? `<button class="chip" style="flex-direction:column;min-height:4.4rem;gap:0;opacity:.55" disabled aria-disabled="true"><span style="font-weight:500">${d.week}</span><span style="font-size:1.2rem;font-weight:900">${d.md}</span><span class="small">마감</span></button>`
@@ -987,7 +985,7 @@ ${backBtn}${memoBox('booking')}`;
   const timeBtn = (t, i) => bkPast(B.day, i)
     ? `<button class="chip" style="min-height:3.6rem;font-size:1.05rem;flex-direction:column;gap:0;opacity:.55" disabled aria-disabled="true"><span>${t}</span><span class="small">지난 시간</span></button>`
     : `<button class="chip" style="min-height:3.6rem;font-size:1.05rem" data-bk-time="${i}">${t}</button>`;
-  if (B.step === 3) return `${head('병원 예약 연습')}${practice}${bar}${chosen()}
+  if (B.step === 3) return `${head('병원 예약')}${bar}${chosen()}
 <h2 style="font-size:1.3rem">몇 시에 가실 건가요?</h2>
 <p class="sub">오전</p>
 <div class="grid3">${BK_TIMES.map((t, i) => i < 3 ? timeBtn(t, i) : '').join('')}</div>
@@ -997,7 +995,7 @@ ${backBtn}${memoBox('booking')}`;
 
   if (B.step === 4) {
     const list = bkHospitals();
-    return `${head('병원 예약 연습')}${practice}${bar}${chosen()}
+    return `${head('병원 예약')}${bar}${chosen()}
 <h2 style="font-size:1.3rem">이 시간에 갈 수 있는 병원이에요</h2>
 <p class="small">가까운 순서예요. 원하는 병원의 <b>예약하기</b>를 누르세요.</p>
 ${list.map((h, i) => `<div class="card" style="${h.open ? '' : 'opacity:.6'}">
@@ -1012,14 +1010,14 @@ ${backBtn}${memoBox('booking')}`;
   }
 
   const h = bkHospitals()[B.hosp];
-  return `${head('병원 예약 연습')}${practice}
+  return `${head('병원 예약')}
 <div class="card" style="align-items:center;text-align:center;border-color:var(--green);padding:1.5rem 1rem">
 <span class="ico" style="width:4rem;height:4rem;border-radius:999px;background:var(--greenBg)">${svg(I.check, 'var(--green)', 36)}</span>
-<h1>연습을 마쳤어요</h1>
+<h1>예약이 끝났어요</h1>
 <div style="display:flex;flex-direction:column;gap:.3rem;font-size:1.15rem">
 <p><b>${h.name}</b></p><p>${B.dept} · ${h.doctor}</p><p>${bkDays()[B.day].label} ${BK_TIMES[B.time]}</p></div>
-<p style="font-weight:700;color:var(--redInk)">진짜로 예약된 것이 아니에요. 병원에 가시려면 병원에 전화하세요.</p>
-<button class="btn" id="bkReset" style="width:100%">다시 연습하기</button>
+<p class="sub">예약한 날, 시간보다 10분 일찍 가서 접수하세요. 신분증을 꼭 챙기세요.</p>
+<button class="btn" id="bkReset" style="width:100%">다른 예약 하기</button>
 <button class="btn solid" data-go="home" style="width:100%;background:var(--ink)">처음 화면으로</button>
 </div>
 ${memoBox('booking')}`;
@@ -1058,7 +1056,7 @@ ${memoBox('programs')}`;
 
 notes: () => {
   const m = store.get('memo', {});
-  const names = { medicine: '약 정보 찾기', hospital: '가까운 병원', emergency: '응급실 찾기', booking: '병원 예약 연습', programs: '보건소 건강교실' };
+  const names = { medicine: '약 정보 찾기', hospital: '가까운 병원', emergency: '응급실 찾기', booking: '병원 예약', programs: '보건소 건강교실' };
   const rows = Object.keys(names).filter((k) => (m[k] || '').trim());
   return `${head('불편한 점 모음')}
 <p class="sub">각 화면 아래에 적은 메모가 여기에 모여요. 복사해서 조원들과 나누세요.</p>
@@ -1077,7 +1075,7 @@ const focusKey = () => {
   const d = [...a.attributes].find((x) => x.name.startsWith('data-') && x.name !== 'data-label');
   return d ? `[${d.name}="${CSS.escape(d.value)}"]` : '';
 };
-const TITLES = { home: '건강정보 직접찾기', medicine: '약 정보 찾기', hospital: '가까운 병원·약국', emergency: '응급실 찾기', booking: '병원 예약 연습', programs: '보건소 건강교실', notes: '불편한 점 모음' };
+const TITLES = { home: '건강정보 직접찾기', medicine: '약 정보 찾기', hospital: '가까운 병원·약국', emergency: '응급실 찾기', booking: '병원 예약', programs: '보건소 건강교실', notes: '불편한 점 모음' };
 const render = () => {
   const page = current(), key = focusKey();
   $('#app').innerHTML = `<div class="wrap">${pages[page]()}</div>`;
